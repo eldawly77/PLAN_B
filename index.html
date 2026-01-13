@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLAN B - Exam</title>
+
+<style>
+:root{
+  --bg:#0f1115;
+  --card:#1a1d24;
+  --blue:#1e88e5;
+  --text:#ffffff;
+  --muted:#9aa4b2;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family: Arial, Tahoma;
+  background:var(--bg);
+  color:var(--text);
+}
+header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px;
+}
+.logo{
+  font-size:22px;
+  font-weight:bold;
+  color:var(--blue);
+}
+.admin-btn{
+  cursor:pointer;
+  color:var(--blue);
+  font-weight:bold;
+}
+.container{
+  max-width:900px;
+  margin:auto;
+  padding:15px;
+}
+.card{
+  background:var(--card);
+  padding:15px;
+  border-radius:10px;
+  margin-bottom:15px;
+}
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  border-radius:6px;
+  border:none;
+}
+input{background:#111;color:#fff}
+button{
+  background:var(--blue);
+  color:#fff;
+  font-weight:bold;
+  cursor:pointer;
+}
+.question{
+  border:1px solid #222;
+  padding:10px;
+  border-radius:8px;
+  margin-bottom:12px;
+}
+.timer{
+  color:var(--blue);
+  font-weight:bold;
+  text-align:center;
+  margin-bottom:10px;
+}
+.admin-panel{
+  display:none;
+}
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+td,th{
+  border:1px solid #333;
+  padding:5px;
+  text-align:center;
+}
+</style>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCRm_-gmQG45CxlXVIKou1T1YEOD-aJf4Q",
+  authDomain: "plan-b-f17cc.firebaseapp.com",
+  databaseURL: "https://plan-b-f17cc-default-rtdb.firebaseio.com",
+  projectId: "plan-b-f17cc",
+  storageBucket: "plan-b-f17cc.appspot.com",
+  messagingSenderId: "1016357589550",
+  appId: "1:1016357589550:web:d5cd722ad161b7df9f45bf"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+</script>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">PLAN B</div>
+  <div class="admin-btn" onclick="showAdmin()">ADMIN</div>
+</header>
+
+<div class="container">
+
+<div id="login" class="card">
+  <h3>ابدأ الامتحان</h3>
+  <input id="studentName" placeholder="الاسم الثلاثي">
+  <button onclick="startExam()">ابدأ</button>
+</div>
+
+<div id="exam" style="display:none">
+  <div id="timer" class="timer"></div>
+  <div id="questions"></div>
+  <button onclick="submitExam()">تسليم</button>
+</div>
+
+<div id="admin" class="card admin-panel">
+  <input id="adminUser" placeholder="Username">
+  <input id="adminPass" placeholder="Password" type="password">
+  <button onclick="loginAdmin()">دخول</button>
+  <div id="results"></div>
+</div>
+
+</div>
+
+<script>
+const questions = [
+  {q:"من أهم عوامل قيام الحضارة المصرية القديمة؟",a:["المناخ","نهر النيل","الجبال","البحار"],c:1},
+  {q:"أُطلق على مصر قديمًا اسم كيمت ويعني؟",a:["الحمراء","السوداء","الشمس","الذهب"],c:1},
+  {q:"من مصادر كتابة التاريخ؟",a:["الأساطير","النقوش","الخيال","الشائعات"],c:1},
+  {q:"حضارة بني نقادة اشتهرت بـ؟",a:["الأهرام","الصيد","الفخار","الكتابة"],c:2},
+  {q:"عدد العصور الرئيسية؟",a:["2","3","4","5"],c:1},
+  // صح وغلط
+  {q:"نهر النيل سبب قيام الحضارة",a:["صح","خطأ"],c:0},
+  {q:"زوسر بنى الهرم المدرج",a:["صح","خطأ"],c:0},
+  {q:"حتشبسوت اهتمت بالحروب",a:["صح","خطأ"],c:1},
+  {q:"الأقصر اسمها القديم طيبة",a:["صح","خطأ"],c:0},
+  {q:"سنوسرت الثالث أمن الحدود",a:["صح","خطأ"],c:0}
+];
+
+let answers = {};
+let time = 20*60;
+let timerInt;
+
+function startExam(){
+  if(!studentName.value.trim()) return alert("اكتب اسمك");
+  login.style.display="none";
+  exam.style.display="block";
+  renderQuestions();
+  timerInt=setInterval(()=>{
+    time--;
+    timer.innerText=`الوقت المتبقي: ${Math.floor(time/60)}:${time%60}`;
+    if(time<=0){submitExam();}
+  },1000);
+}
+
+function renderQuestions(){
+  questions.forEach((q,i)=>{
+    let d=document.createElement("div");
+    d.className="question";
+    d.innerHTML=`<b>${i+1}- ${q.q}</b>`;
+    q.a.forEach((o,oi)=>{
+      d.innerHTML+=`
+      <label>
+      <input type="radio" name="q${i}" onclick="answers[${i}]=${oi}">
+      ${o}</label><br>`;
+    });
+    questionsDiv.appendChild(d);
+  });
+}
+
+const questionsDiv=document.getElementById("questions");
+
+function submitExam(){
+  clearInterval(timerInt);
+  let score=0;
+  questions.forEach((q,i)=>{if(answers[i]===q.c)score++;});
+  db.ref("results").push({
+    name:studentName.value,
+    score,
+    answers,
+    time:new Date().toLocaleString()
+  });
+  alert("PLAN-B GROUP");
+  location.reload();
+}
+
+function showAdmin(){admin.style.display="block";}
+function loginAdmin(){
+  if(adminUser.value==="PLAN_B" && adminPass.value==="8891"){
+    db.ref("results").once("value",s=>{
+      let h="<table><tr><th>الاسم</th><th>الدرجة</th></tr>";
+      s.forEach(r=>{
+        h+=`<tr><td>${r.val().name}</td><td>${r.val().score}</td></tr>`;
+      });
+      h+="</table>";
+      results.innerHTML=h;
+    });
+  }else alert("خطأ");
+}
+</script>
+
+</body>
+</html>
